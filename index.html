@@ -1,0 +1,1738 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b2d">
+    <title>BUZZER — 1on1バスケット対決</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+        background: #101b2d;
+        color: #f7f5ef;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        --muted: #9da9b9;
+        --lime: #d7f36a;
+        --panel: #19263a;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        padding: 28px 20px 36px;
+        background:
+          radial-gradient(ellipse at 50% 0%, #24344c 0, transparent 48%),
+          #101b2d;
+      }
+
+      button { font: inherit; }
+
+      .game {
+        width: min(100%, 1040px);
+        margin: 0 auto;
+      }
+
+      .topbar, .scoreboard, .phase-row, .controls, .power-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .topbar { margin-bottom: 20px; }
+      .topbar .audio-button { margin-left: auto; }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: .18em;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        border-radius: 11px;
+        background: var(--lime);
+        color: #182332;
+        font-size: 21px;
+      }
+
+      .top-note {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: .06em;
+      }
+
+      .scoreboard {
+        gap: 20px;
+        margin-bottom: 14px;
+      }
+
+      .match-scores {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .team-score { display: grid; gap: 4px; justify-items: center; }
+      .team-label { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+      .versus { color: var(--muted); font-size: 12px; font-weight: 800; }
+
+      .eyebrow {
+        margin: 0 0 5px;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .16em;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(20px, 3.2vw, 29px);
+        letter-spacing: -.04em;
+      }
+
+      .score {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+
+      .score strong {
+        color: var(--lime);
+        font-size: 34px;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .team-score.cpu .score strong { color: #f8b65b; }
+      .team-score.active { border-radius: 12px; background: #ffffff0b; outline: 1px solid #d7f36a80; }
+      .team-score.cpu.active { outline-color: #f8b65b80; }
+
+      .score span, .attempts { color: var(--muted); font-size: 12px; }
+      .attempts { margin-top: 5px; text-align: right; }
+      .match-meta { display: grid; justify-items: end; gap: 5px; }
+      .set-score { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
+      .set-score strong { color: #f7f5ef; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+      .court-wrap {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid #35445a;
+        border-radius: 18px;
+        background: #17283a;
+        box-shadow: 0 20px 60px #060c1680;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+      }
+
+      .shot-result {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 6px;
+        background: #0c1525a8;
+        text-align: center;
+        pointer-events: none;
+      }
+
+      .shot-result[hidden] { display: none; }
+      .shot-result strong { color: var(--lime); font-size: clamp(30px, 6vw, 56px); letter-spacing: .04em; }
+      .shot-result span { color: #e4e9ef; font-size: 14px; }
+
+      .block-meter {
+        position: absolute;
+        z-index: 1;
+        bottom: 18px;
+        left: 50%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: calc(100% - 24px);
+        padding: 9px 12px;
+        transform: translateX(-50%);
+        border: 1px solid #ffffff36;
+        border-radius: 12px;
+        background: #101b2de8;
+        box-shadow: 0 6px 20px #060c1680;
+        white-space: nowrap;
+      }
+
+      .block-meter[hidden] { display: none; }
+      .block-meter-label { font-size: 11px; font-weight: 800; }
+      .block-track {
+        position: relative;
+        width: min(28vw, 220px);
+        min-width: 110px;
+        height: 12px;
+        overflow: hidden;
+        border-radius: 8px;
+        background: #ffffff19;
+      }
+      .block-zone { position: absolute; top: 0; bottom: 0; left: 65.5%; width: 13%; background: #d7f36a70; }
+      .block-cursor { position: absolute; z-index: 1; top: -2px; bottom: -2px; left: 0; width: 3px; background: #fff; box-shadow: 0 0 7px #fff; }
+      .block-meter.success .block-zone { background: #5de29a; }
+      .block-meter.miss .block-zone { background: #f27b72; }
+      .block-key { padding: 2px 6px; border: 1px solid #ffffff35; border-radius: 5px; color: var(--lime); font-size: 11px; font-weight: 800; }
+
+      .block-impact {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 4px;
+        overflow: hidden;
+        background: radial-gradient(circle at center, #d7f36a38, transparent 43%);
+        pointer-events: none;
+        animation: block-impact-pop .65s ease-out both;
+      }
+
+      .block-impact[hidden] { display: none; }
+      .block-impact::before {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: clamp(130px, 26vw, 260px);
+        aspect-ratio: 1;
+        border: 3px solid #d7f36a;
+        border-radius: 50%;
+        box-shadow: 0 0 24px #d7f36a;
+        content: "";
+        transform: translate(-50%, -50%) scale(.25);
+        animation: block-impact-ring .55s ease-out both;
+      }
+      .block-impact strong, .block-impact span { position: relative; z-index: 1; }
+      .block-impact strong {
+        color: #e7ff83;
+        font-size: clamp(40px, 8vw, 78px);
+        font-style: italic;
+        font-weight: 1000;
+        letter-spacing: .08em;
+        line-height: 1;
+        text-shadow: 0 4px 0 #63752a, 0 0 28px #d7f36a;
+        animation: block-impact-stamp .65s cubic-bezier(.2, .8, .25, 1.2) both;
+      }
+      .block-impact span { color: #fff; font-size: 13px; font-weight: 900; letter-spacing: .18em; }
+      @keyframes block-impact-pop {
+        0% { opacity: 0; }
+        16% { opacity: 1; }
+        65% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+      @keyframes block-impact-ring {
+        to { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
+      }
+      @keyframes block-impact-stamp {
+        0% { transform: scale(.45) rotate(-9deg); }
+        25% { transform: scale(1.12) rotate(3deg); }
+        45% { transform: scale(.98) rotate(0); }
+        100% { transform: scale(1); }
+      }
+
+      .phase-row {
+        min-height: 67px;
+        gap: 15px;
+        border-bottom: 1px solid #ffffff15;
+      }
+
+      .phase-copy { display: flex; align-items: center; gap: 12px; }
+
+      .phase-number {
+        display: grid;
+        width: 32px;
+        height: 32px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 1px solid #ffffff24;
+        border-radius: 50%;
+        color: var(--lime);
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .phase-title { margin: 0; font-size: 14px; font-weight: 800; }
+      .phase-description { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+
+      .power-box { width: min(34%, 240px); }
+      .power-meta { margin-bottom: 7px; color: var(--muted); font-size: 10px; }
+      .power-value { color: var(--lime); font-weight: 800; font-variant-numeric: tabular-nums; }
+      .power-track { position: relative; height: 8px; overflow: hidden; border-radius: 8px; background: #ffffff19; }
+      .power-target { position: absolute; z-index: 1; top: 0; bottom: 0; width: 3px; background: #fff; box-shadow: 0 0 6px #fff; }
+      .power-fill { height: 100%; width: 0; border-radius: inherit; background: var(--lime); transition: width 50ms linear; }
+
+      .controls {
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 16px 0 10px;
+      }
+
+      .control-group { display: flex; align-items: center; gap: 8px; }
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(2, 40px);
+        gap: 5px;
+      }
+      .dpad .control-button { width: 42px; min-width: 0; padding: 0; }
+      .dpad #up-button { grid-column: 2; grid-row: 1; }
+      .dpad #left-button { grid-column: 1; grid-row: 2; }
+      .dpad #down-button { grid-column: 2; grid-row: 2; }
+      .dpad #right-button { grid-column: 3; grid-row: 2; }
+      .dpad .control-hint { grid-column: 4; grid-row: 1 / span 2; align-self: center; }
+      .control-hint { margin-left: 4px; color: var(--muted); font-size: 11px; }
+      .aim-value { min-width: 34px; color: var(--lime); font-size: 12px; font-weight: 800; text-align: center; }
+
+      .control-button {
+        min-width: 42px;
+        height: 40px;
+        padding: 0 13px;
+        border: 1px solid #ffffff24;
+        border-radius: 10px;
+        background: #ffffff0b;
+        color: #f7f5ef;
+        cursor: pointer;
+        transition: background .15s, border-color .15s, transform .15s;
+      }
+
+      .audio-button { white-space: nowrap; }
+
+      .control-button:hover:not(:disabled) { transform: translateY(-1px); border-color: #d7f36a80; background: #ffffff14; }
+      .control-button:disabled { opacity: .38; cursor: not-allowed; }
+
+      .primary-button {
+        min-width: 136px;
+        border-color: var(--lime);
+        background: var(--lime);
+        color: #182332;
+        font-size: 12px;
+        font-weight: 900;
+      }
+      .primary-button:hover:not(:disabled) { background: #e1fb82; }
+      .primary-button.charging { background: #f8b65b; border-color: #f8b65b; }
+      .dash-button { border-color: #f8b65b80; color: #f8b65b; font-weight: 800; }
+
+      .footer-note { color: #8e9aac; font-size: 10px; line-height: 1.7; }
+      .footer-note kbd { padding: 2px 5px; border: 1px solid #ffffff2a; border-radius: 4px; color: #e7eaf0; font: inherit; }
+
+      .rules-overlay {
+        position: fixed;
+        z-index: 100;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        overflow-y: auto;
+        padding: 24px 16px;
+        background: #09111fdb;
+        backdrop-filter: blur(10px);
+      }
+
+      .rules-overlay[hidden] { display: none; }
+      .rules-panel {
+        width: min(760px, 100%);
+        border: 1px solid #ffffff20;
+        border-radius: 22px;
+        background: linear-gradient(145deg, #1b2a41, #111c2d);
+        box-shadow: 0 24px 80px #050914cc;
+        padding: clamp(20px, 4vw, 38px);
+      }
+      .rules-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+      .rules-kicker { margin: 0 0 8px; color: var(--lime); font-size: 11px; font-weight: 900; letter-spacing: .18em; }
+      .rules-header h2 { margin: 0; font-size: clamp(24px, 5vw, 38px); letter-spacing: -.04em; }
+      .rules-header-badge {
+        display: grid;
+        width: 52px;
+        height: 52px;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 16px;
+        background: var(--lime);
+        color: #182332;
+        font-size: 26px;
+      }
+      .rules-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .rule-card {
+        min-height: 94px;
+        border: 1px solid #ffffff16;
+        border-radius: 14px;
+        background: #ffffff08;
+        padding: 14px;
+      }
+      .rule-card strong { display: block; margin-bottom: 7px; color: #fff; font-size: 13px; }
+      .rule-card p { margin: 0; color: #adb8c7; font-size: 12px; line-height: 1.65; }
+      .rule-card kbd {
+        display: inline-block;
+        min-width: 24px;
+        margin: 0 2px;
+        padding: 2px 6px;
+        border: 1px solid #ffffff2e;
+        border-radius: 5px;
+        background: #0d1726;
+        color: var(--lime);
+        text-align: center;
+        font: 800 11px inherit;
+      }
+      .rules-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 18px;
+      }
+      .rules-summary { color: #adb8c7; font-size: 12px; line-height: 1.5; }
+      .rules-start {
+        min-width: 190px;
+        min-height: 48px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--lime);
+        color: #182332;
+        font-size: 14px;
+        font-weight: 1000;
+        cursor: pointer;
+      }
+      .rules-start:hover { background: #e1fb82; transform: translateY(-1px); }
+
+      @media (max-width: 600px) {
+        body { padding: 18px 12px 24px; }
+        .topbar { margin-bottom: 15px; }
+        .top-note { max-width: 120px; text-align: right; line-height: 1.5; }
+        .scoreboard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 10px; }
+        .scoreboard > div:last-child { grid-column: 1 / -1; justify-self: end; }
+        .match-scores { gap: 10px; }
+        .phase-row { min-height: 76px; }
+        .phase-description { max-width: 220px; line-height: 1.5; }
+        .power-box { width: 30%; }
+        .controls { gap: 10px; }
+        .control-hint { display: none; }
+        .control-button { min-width: 40px; }
+        .primary-button { min-width: 120px; }
+        .rules-overlay { align-items: start; }
+        .rules-panel { margin: auto 0; padding: 18px; }
+        .rules-grid { grid-template-columns: 1fr; }
+        .rule-card { min-height: 0; }
+        .rules-footer { align-items: stretch; flex-direction: column; }
+        .rules-start { width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="rules-overlay" id="rules-overlay" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+      <div class="rules-panel">
+        <header class="rules-header">
+          <div>
+            <p class="rules-kicker">HOW TO PLAY</p>
+            <h2 id="rules-title">ゲームルール・操作方法</h2>
+          </div>
+          <div class="rules-header-badge" aria-hidden="true">◉</div>
+        </header>
+
+        <div class="rules-grid">
+          <article class="rule-card">
+            <strong>01｜移動する</strong>
+            <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> または矢印キーで移動。画面下のボタンでも操作できます。</p>
+          </article>
+          <article class="rule-card">
+            <strong>02｜シュートまで進める</strong>
+            <p>ゴールから離れ、3ポイントラインの外へ一度ボールを運ぶとシュート可能になります。</p>
+          </article>
+          <article class="rule-card">
+            <strong>03｜狙ってシュート</strong>
+            <p><kbd>Q</kbd>/<kbd>E</kbd>で左右に狙い、<kbd>Space</kbd>を長押しして離すとシュート。ゲージを狙い位置で止めよう。</p>
+          </article>
+          <article class="rule-card">
+            <strong>04｜ダッシュ・スティール</strong>
+            <p><kbd>Shift</kbd>長押しでダッシュ。CPUの近くで<kbd>F</kbd>を押すかスティールボタンでボールを奪えます。</p>
+          </article>
+          <article class="rule-card">
+            <strong>05｜ブロックする</strong>
+            <p>CPUのシュート中は緑ゾーンで<kbd>B</kbd>を押すとブロック成功。タイミングが勝敗を分けます。</p>
+          </article>
+          <article class="rule-card">
+            <strong>06｜勝ち方</strong>
+            <p>ライン外からは3点、ライン内からは2点。各セット15点先取。3セット中2セット先取で勝利です。</p>
+          </article>
+        </div>
+
+        <footer class="rules-footer">
+          <span class="rules-summary">準備ができたらゲームを開始</span>
+          <button class="rules-start" id="rules-start" type="button">ルールを確認して開始</button>
+        </footer>
+      </div>
+    </div>
+
+    <main class="game">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">◉</span> BUZZER</div>
+        <span class="top-note">1on1｜あなた vs CPU</span>
+        <button class="control-button audio-button" id="audio-button" type="button" aria-pressed="false" title="最初の操作でBGMが始まります">♪ BGM待機中</button>
+      </header>
+
+      <section class="scoreboard" aria-label="ゲームスコア">
+        <div>
+          <p class="eyebrow">FIRST TO 15 • BEST OF 3</p>
+          <h1>1on1 バスケット対決</h1>
+        </div>
+        <div class="match-scores" aria-label="あなたとCPUの得点">
+          <div class="team-score active" id="player-one-panel">
+            <span class="team-label">YOU</span>
+            <div class="score"><strong id="score">0</strong></div>
+          </div>
+          <span class="versus">VS</span>
+          <div class="team-score cpu" id="cpu-panel">
+            <span class="team-label">CPU</span>
+            <div class="score"><strong id="cpu-score">0</strong></div>
+          </div>
+        </div>
+        <div class="match-meta">
+          <div class="attempts" id="attempts">SET 1 / 3</div>
+          <div class="set-score" aria-label="獲得セット数">
+            <span>セット</span>
+            <strong id="player-sets">0</strong>
+            <span>–</span>
+            <strong id="cpu-sets">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="court-wrap" aria-label="バスケットボールコート">
+        <canvas id="court" width="960" height="540" aria-label="あなたとCPUが1対1で対戦するバスケットボールゲーム画面"></canvas>
+        <div class="block-meter" id="block-meter" hidden>
+          <span class="block-meter-label">ブロック</span>
+          <div class="block-track" role="img" aria-label="緑の範囲でBキーを押すとブロック成功">
+            <span class="block-zone"></span>
+            <span class="block-cursor" id="block-cursor"></span>
+          </div>
+          <kbd class="block-key">B</kbd>
+        </div>
+        <div class="block-impact" id="block-impact" hidden aria-hidden="true">
+          <strong id="block-impact-title">BLOCK!</strong>
+          <span id="block-impact-description">ナイスディフェンス！</span>
+        </div>
+        <div class="shot-result" id="result" hidden aria-live="polite">
+          <strong id="result-title"></strong>
+          <span id="result-description"></span>
+        </div>
+      </section>
+
+      <section class="phase-row" aria-live="polite">
+        <div class="phase-copy">
+          <span class="phase-number" id="phase-number">01</span>
+          <div>
+            <p class="phase-title" id="phase-title">自由に動いてシュートしよう</p>
+            <p class="phase-description" id="phase-description">パワーと方向で軌道を調整してシュート。</p>
+          </div>
+        </div>
+        <div class="power-box">
+          <div class="power-meta"><span>シュートパワー</span><span class="power-value" id="power-value">--</span></div>
+          <div class="power-track" aria-label="シュートパワー">
+            <span class="power-target" id="power-target"></span>
+            <div class="power-fill" id="power-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="controls">
+        <div class="control-group" id="move-controls">
+          <button class="control-button" id="up-button" type="button" aria-label="上へ">↑</button>
+          <button class="control-button" id="left-button" type="button" aria-label="左へ">←</button>
+          <button class="control-button" id="down-button" type="button" aria-label="下へ">↓</button>
+          <button class="control-button" id="right-button" type="button" aria-label="右へ">→</button>
+          <span class="control-hint" id="move-hint">移動</span>
+        </div>
+        <div class="control-group">
+          <button class="control-button dash-button" id="dash-button" type="button">ダッシュ</button>
+          <span class="control-hint">Shift</span>
+        </div>
+        <div class="control-group">
+          <button class="control-button" id="steal-button" type="button" disabled>スティール</button>
+          <span class="control-hint">F</span>
+        </div>
+        <div class="control-group" id="aim-controls" aria-label="シュート方向">
+          <span class="control-hint">狙い</span>
+          <button class="control-button" id="aim-left-button" type="button" aria-label="シュートを左に向ける">↶</button>
+          <span class="aim-value" id="aim-value">0°</span>
+          <button class="control-button" id="aim-right-button" type="button" aria-label="シュートを右に向ける">↷</button>
+          <span class="control-hint">Q / E</span>
+        </div>
+        <div class="control-group">
+          <button class="control-button primary-button" id="action-button" type="button">長押しでシュート</button>
+          <span class="control-hint" id="action-hint">Space</span>
+        </div>
+      </div>
+      <p class="footer-note">
+        操作：<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> または <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> で移動、<kbd>Shift</kbd> 長押しでダッシュ。CPUがボールを持っている間は近づいて <kbd>F</kbd> でスティール。プレイヤーが攻撃中もCPUがスティールできる。一度でも3ポイントラインの外へボールを運べば、シュートは外でも内でも可能。ターン開始時はゴール下からスタートし、シュート後は自動でターンが交代。<kbd>Q</kbd>/<kbd>E</kbd> で方向調整、<kbd>Space</kbd> 長押しでシュート（強いほど高い軌道）。各セット15点先取、3セット中2セット先取。
+      </p>
+    </main>
+
+    <script>
+      (() => {
+        const canvas = document.querySelector("#court");
+        const ctx = canvas.getContext("2d");
+        const $ = (selector) => document.querySelector(selector);
+        const scoreLabel = $("#score");
+        const cpuScoreLabel = $("#cpu-score");
+        const playerOnePanel = $("#player-one-panel");
+        const cpuPanel = $("#cpu-panel");
+        const attemptsLabel = $("#attempts");
+        const playerSetsLabel = $("#player-sets");
+        const cpuSetsLabel = $("#cpu-sets");
+        const phaseNumber = $("#phase-number");
+        const phaseTitle = $("#phase-title");
+        const phaseDescription = $("#phase-description");
+        const powerValue = $("#power-value");
+        const powerFill = $("#power-fill");
+        const powerTarget = $("#power-target");
+        const result = $("#result");
+        const resultTitle = $("#result-title");
+        const resultDescription = $("#result-description");
+        const actionButton = $("#action-button");
+        const blockMeter = $("#block-meter");
+        const blockCursor = $("#block-cursor");
+        const blockImpact = $("#block-impact");
+        const blockImpactTitle = $("#block-impact-title");
+        const blockImpactDescription = $("#block-impact-description");
+        const audioButton = $("#audio-button");
+        const actionHint = $("#action-hint");
+        const aimValue = $("#aim-value");
+        const upButton = $("#up-button");
+        const leftButton = $("#left-button");
+        const downButton = $("#down-button");
+        const rightButton = $("#right-button");
+        const aimLeftButton = $("#aim-left-button");
+        const aimRightButton = $("#aim-right-button");
+        const dashButton = $("#dash-button");
+        const stealButton = $("#steal-button");
+        const rulesOverlay = $("#rules-overlay");
+        const rulesStart = $("#rules-start");
+
+        rulesStart.addEventListener("click", () => {
+          rulesOverlay.hidden = true;
+          rulesStart.blur();
+          canvas.focus();
+        });
+        canvas.tabIndex = 0;
+
+        const state = {
+          phase: "move",
+          x: 480,
+          y: 430,
+          cpuX: 680,
+          cpuY: 390,
+          keys: { up: false, down: false, left: false, right: false, dash: false },
+          lastFrameAt: null,
+          dribblePhase: 0,
+          isMoving: false,
+          power: 0,
+          aim: 0,
+          shotAim: 0,
+          shotArcHeight: 0,
+          shotTargetX: 480,
+          shotTargetY: 0,
+          ballRest: null,
+          charging: false,
+          chargeStartedAt: 0,
+          score: 0,
+          cpuScore: 0,
+          playerSets: 0,
+          cpuSets: 0,
+          setNumber: 1,
+          setComplete: false,
+          shotStartedAt: 0,
+          playerShotMade: false,
+          cpuShotMade: false,
+          playerShotPoints: 0,
+          cpuShotPoints: 0,
+          shotShooter: "player",
+          shotInFlight: false,
+          cpuTurn: false,
+          cpuPossession: false,
+          cpuPossessionStartedAt: 0,
+          possessionTeam: "player",
+          playerThreePointCleared: false,
+          gameOver: false,
+          scoreSoundPlayed: false,
+          blockAttempted: false,
+          cpuShotBlocked: false,
+          playerShotBlocked: false,
+          blockImpactPlayed: false,
+          blockStartedAt: 0,
+          possessionSwitchTimer: null,
+          cpuStealAt: 0,
+        };
+
+        const hoop = { x: 480, y: 205 };
+        const threePointRadius = 245;
+        const shotDuration = 1150;
+        const cpuDribbleDuration = 1500;
+        const beatDuration = 0.5;
+        const AudioContextClass = window.AudioContext;
+        if (!AudioContextClass) {
+          audioButton.disabled = true;
+          audioButton.textContent = "音声非対応";
+          audioButton.title = "このブラウザーはWeb Audioに対応していません";
+        }
+        let audioContext = null;
+        let musicGain = null;
+        let noiseBuffer = null;
+        let musicTimer = null;
+        let musicEnabled = false;
+        let musicPreference = null;
+        let nextBeatTime = 0;
+        let beatIndex = 0;
+        const distanceToHoop = (x, y) => Math.hypot(hoop.x - x, hoop.y - y);
+        const targetPower = (x = state.x, y = state.y) => Math.min(94, Math.max(58, 55 + distanceToHoop(x, y) * .1));
+        const shotPoints = (x, y) => distanceToHoop(x, y) > threePointRadius ? 3 : 2;
+
+        function initializeAudio() {
+          if (audioContext) return;
+          audioContext = new AudioContextClass();
+          musicGain = audioContext.createGain();
+          musicGain.gain.value = 0.32;
+          musicGain.connect(audioContext.destination);
+          noiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate, audioContext.sampleRate);
+          const samples = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < samples.length; i += 1) {
+            samples[i] = Math.random() * 2 - 1;
+          }
+        }
+
+        function updateAudioButton() {
+          audioButton.textContent = musicEnabled ? "♪ BGM ON" : "♪ BGM OFF";
+          audioButton.setAttribute("aria-pressed", String(musicEnabled));
+          audioButton.title = musicEnabled ? "BGMを停止" : "BGMを再生";
+        }
+
+        function playTone(frequency, startTime, duration, type, volume, destination = musicGain) {
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.type = type;
+          oscillator.frequency.setValueAtTime(frequency, startTime);
+          gain.gain.setValueAtTime(volume, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+          oscillator.connect(gain);
+          gain.connect(destination);
+          oscillator.start(startTime);
+          oscillator.stop(startTime + duration);
+        }
+
+        function playNoise(startTime, duration, filterType, frequency, volume, destination = musicGain) {
+          const source = audioContext.createBufferSource();
+          const filter = audioContext.createBiquadFilter();
+          const gain = audioContext.createGain();
+          source.buffer = noiseBuffer;
+          filter.type = filterType;
+          filter.frequency.setValueAtTime(frequency, startTime);
+          gain.gain.setValueAtTime(volume, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+          source.connect(filter);
+          filter.connect(gain);
+          gain.connect(destination);
+          source.start(startTime);
+          source.stop(startTime + duration);
+        }
+
+        function scheduleBeat(index, startTime) {
+          const beat = index % 4;
+          const bar = Math.floor(index / 4) % 4;
+          const roots = [48, 45, 41, 43];
+          const root = roots[bar];
+          const bassFrequency = (midi) => 440 * 2 ** ((midi - 69) / 12);
+
+          playTone(bassFrequency(root), startTime, 0.22, "triangle", 0.11);
+          playTone(bassFrequency(root + (beat % 2 === 0 ? 7 : 12)), startTime + beatDuration / 2, 0.16, "triangle", 0.07);
+          playNoise(startTime + beatDuration / 2, 0.045, "highpass", 7000, 0.045);
+          if (beat === 0 || beat === 2) {
+            playTone(105, startTime, 0.16, "sine", 0.3);
+          }
+          if (beat === 1 || beat === 3) {
+            playNoise(startTime, 0.14, "bandpass", 1800, 0.11);
+            playTone(bassFrequency(root + 12), startTime, 0.2, "square", 0.035);
+          }
+          if (beat === 0 || beat === 2) {
+            playTone(bassFrequency(root + (beat === 0 ? 12 : 19)), startTime, 0.2, "triangle", 0.045);
+          }
+        }
+
+        function scheduleMusic() {
+          const scheduleAhead = 0.12;
+          while (nextBeatTime < audioContext.currentTime + scheduleAhead) {
+            scheduleBeat(beatIndex, nextBeatTime);
+            beatIndex += 1;
+            nextBeatTime += beatDuration;
+          }
+        }
+
+        function setMusicEnabled(enabled) {
+          musicPreference = enabled;
+          if (enabled === musicEnabled) return;
+          if (enabled && !AudioContextClass) return;
+          musicEnabled = enabled;
+          if (enabled) {
+            initializeAudio();
+            audioContext.resume().catch((error) => {
+              console.error("BGMの再生を開始できませんでした。", error);
+              setMusicEnabled(false);
+              audioButton.title = "音声を再生できません。もう一度お試しください";
+            });
+            nextBeatTime = audioContext.currentTime + 0.05;
+            beatIndex = 0;
+            scheduleMusic();
+            musicTimer = window.setInterval(scheduleMusic, 25);
+          } else {
+            window.clearInterval(musicTimer);
+            musicTimer = null;
+          }
+          updateAudioButton();
+        }
+
+        function showBlockImpact(title, description) {
+          blockImpactTitle.textContent = title;
+          blockImpactDescription.textContent = description;
+          blockImpact.hidden = false;
+          window.setTimeout(() => { blockImpact.hidden = true; }, 650);
+        }
+
+        function playScoreSound() {
+          if (!audioContext || audioContext.state !== "running") return;
+          const now = audioContext.currentTime;
+          const swoosh = audioContext.createBufferSource();
+          const highpass = audioContext.createBiquadFilter();
+          const lowpass = audioContext.createBiquadFilter();
+          const effectGain = audioContext.createGain();
+          swoosh.buffer = noiseBuffer;
+          highpass.type = "highpass";
+          highpass.frequency.setValueAtTime(350, now);
+          lowpass.type = "lowpass";
+          lowpass.frequency.setValueAtTime(6500, now);
+          lowpass.frequency.exponentialRampToValueAtTime(900, now + 0.34);
+          effectGain.gain.setValueAtTime(0.001, now);
+          effectGain.gain.linearRampToValueAtTime(0.2, now + 0.035);
+          effectGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          swoosh.connect(highpass);
+          highpass.connect(lowpass);
+          lowpass.connect(effectGain);
+          effectGain.connect(audioContext.destination);
+          swoosh.start(now);
+          swoosh.stop(now + 0.36);
+        }
+
+        function playScoreCallout() {
+          if (!("speechSynthesis" in window) || !window.SpeechSynthesisUtterance) return;
+          window.speechSynthesis.cancel();
+          const callout = new SpeechSynthesisUtterance("よいしょぉぉぉ");
+          callout.lang = "ja-JP";
+          callout.rate = 1.05;
+          window.speechSynthesis.speak(callout);
+        }
+
+        function setShotTarget(x, y, aim, power, made) {
+          state.shotTargetX = hoop.x + Math.sin((aim * Math.PI) / 180) * 140;
+          const powerError = power - targetPower(x, y);
+          state.shotArcHeight = 130 + power * 1.5;
+          state.shotTargetY = made ? hoop.y - 2 : hoop.y - Math.max(-55, Math.min(65, powerError * 2.2));
+        }
+
+        function shotBallRest(made) {
+          return made
+            ? { x: hoop.x, y: hoop.y + 53 }
+            : { x: state.shotTargetX, y: state.shotTargetY + 18 };
+        }
+
+        function setPhase() {
+          state.phase = "move";
+          phaseNumber.textContent = "01";
+          phaseTitle.textContent = "自由に動いてシュートしよう";
+          phaseDescription.textContent = "パワーと方向で軌道を調整してシュート。";
+          actionButton.classList.toggle("charging", state.charging);
+          actionButton.textContent = state.charging ? "離してシュート！" : "長押しでシュート";
+          actionHint.textContent = "Space";
+          aimValue.textContent = `${state.aim > 0 ? "+" : ""}${state.aim}°`;
+          actionButton.disabled = false;
+          upButton.disabled = false;
+          leftButton.disabled = false;
+          downButton.disabled = false;
+          rightButton.disabled = false;
+          playerOnePanel.classList.add("active");
+          cpuPanel.classList.remove("active");
+          powerTarget.style.left = `${targetPower()}%`;
+        }
+
+        function confirm() {
+          if (state.shotInFlight || state.cpuTurn) return;
+          if (!result.hidden) {
+            if (state.gameOver) {
+              restart();
+            } else if (state.setComplete) {
+              nextSet();
+            } else {
+              if (state.possessionSwitchTimer !== null) {
+                clearTimeout(state.possessionSwitchTimer);
+                state.possessionSwitchTimer = null;
+              }
+              nextShot();
+            }
+            return;
+          }
+        }
+
+        function schedulePossessionSwitch(delay = 1200) {
+          if (state.possessionSwitchTimer !== null) clearTimeout(state.possessionSwitchTimer);
+          state.possessionSwitchTimer = window.setTimeout(() => {
+            state.possessionSwitchTimer = null;
+            if (!state.gameOver && !state.setComplete) nextShot();
+          }, delay);
+        }
+
+        function beginCharge() {
+          if (state.charging || state.shotInFlight || state.cpuTurn || !result.hidden || state.gameOver) return;
+          if (!state.playerThreePointCleared) {
+            phaseDescription.textContent = "一度3ポイントラインの外までボールを運ぼう！";
+            return;
+          }
+          state.charging = true;
+          state.chargeStartedAt = performance.now();
+          actionButton.classList.add("charging");
+          actionButton.textContent = "離してシュート！";
+        }
+
+        function adjustAim(direction) {
+          if (state.shotInFlight || state.cpuTurn || !result.hidden || state.gameOver) return;
+          state.aim = Math.max(-24, Math.min(24, state.aim + direction * 2));
+          aimValue.textContent = `${state.aim > 0 ? "+" : ""}${state.aim}°`;
+        }
+
+        function releaseShot() {
+          if (!state.charging) return;
+          state.charging = false;
+          actionButton.classList.remove("charging");
+          const error = Math.abs(state.power - targetPower()) <= 8
+            && distanceToHoop(state.x, state.y) <= 390
+            && Math.abs(state.aim) <= 2;
+          state.playerShotMade = error;
+          state.playerShotPoints = error ? shotPoints(state.x, state.y) : 0;
+          state.playerShotBlocked = false;
+          state.blockImpactPlayed = false;
+          state.shotAim = state.aim;
+          setShotTarget(state.x, state.y, state.shotAim, state.power, error);
+          state.ballRest = null;
+          state.cpuTurn = true;
+          state.shotStartedAt = performance.now();
+          state.shotInFlight = true;
+          state.scoreSoundPlayed = false;
+          state.playerShotBlocked = error && Math.random() < 0.2;
+          state.blockStartedAt = state.playerShotBlocked ? state.shotStartedAt + shotDuration * .72 : 0;
+          actionButton.disabled = true;
+          leftButton.disabled = true;
+          rightButton.disabled = true;
+          upButton.disabled = true;
+          downButton.disabled = true;
+          result.hidden = true;
+          phaseTitle.textContent = "シュート！";
+          window.setTimeout(() => {
+            state.shotInFlight = false;
+            state.ballRest = state.playerShotBlocked
+              ? { x: hoop.x + 70, y: hoop.y - 80 }
+              : shotBallRest(state.playerShotMade);
+            if (state.playerShotMade && !state.playerShotBlocked) {
+              state.score += state.playerShotPoints;
+              scoreLabel.textContent = state.score;
+            }
+            if (state.score >= 15) {
+              finishSet("player");
+              return;
+            }
+            if (state.playerShotMade || state.playerShotBlocked) {
+              state.possessionTeam = "cpu";
+              state.x = 680;
+              state.y = 390;
+              state.cpuX = 480;
+              state.cpuY = 430;
+              state.playerThreePointCleared = false;
+              startCpuPossession();
+              return;
+            }
+            state.possessionTeam = "cpu";
+            state.cpuTurn = false;
+            state.shotShooter = "cpu";
+            actionButton.disabled = true;
+            actionButton.textContent = "ターン交代中...";
+            actionHint.textContent = "";
+            resultTitle.textContent = "ターン交代";
+            resultDescription.textContent = "シュート失敗。ボールはCPUに移ります。";
+            phaseTitle.textContent = "ターン交代";
+            phaseDescription.textContent = "CPUのターンです。自動で切り替わります。";
+            result.hidden = false;
+            schedulePossessionSwitch();
+          }, shotDuration);
+        }
+
+        function startCpuPossession() {
+          state.possessionTeam = "cpu";
+          state.cpuTurn = true;
+          state.cpuPossession = true;
+          state.cpuPossessionStartedAt = performance.now();
+          state.shotShooter = "cpu";
+          state.ballRest = null;
+          state.playerShotMade = false;
+          state.playerShotBlocked = false;
+          state.playerShotPoints = 0;
+          playerOnePanel.classList.remove("active");
+          cpuPanel.classList.add("active");
+          actionButton.disabled = true;
+          upButton.disabled = false;
+          leftButton.disabled = false;
+          downButton.disabled = false;
+          rightButton.disabled = false;
+          phaseTitle.textContent = "CPUの攻撃！";
+          phaseDescription.textContent = "CPUが3Pラインをクリア中。近づいてFでスティール！";
+          actionHint.textContent = "F";
+        }
+
+        function takeCpuShot() {
+          if (!state.cpuPossession) return;
+          if (distanceToHoop(state.cpuX, state.cpuY) <= threePointRadius) return;
+          state.cpuPossession = false;
+          const cpuDistance = distanceToHoop(state.cpuX, state.cpuY);
+          state.cpuShotMade = cpuDistance <= 390 && Math.random() < 0.78;
+          state.cpuShotPoints = state.cpuShotMade ? shotPoints(state.cpuX, state.cpuY) : 0;
+          state.blockAttempted = false;
+          state.cpuShotBlocked = false;
+          state.blockImpactPlayed = false;
+          state.shotShooter = "cpu";
+          playerOnePanel.classList.remove("active");
+          cpuPanel.classList.add("active");
+          state.power = targetPower(state.cpuX, state.cpuY)
+            + (state.cpuShotMade
+              ? (Math.random() * 4 - 2)
+              : (Math.random() * 8 - 4));
+          const cpuAim = state.cpuShotMade
+            ? (Math.random() * 3 - 1.5)
+            : (Math.random() < .5 ? -6 : 6);
+          state.shotAim = cpuAim;
+          setShotTarget(state.cpuX, state.cpuY, cpuAim, state.power, state.cpuShotMade);
+          state.ballRest = null;
+          state.shotStartedAt = performance.now();
+          state.shotInFlight = true;
+          state.scoreSoundPlayed = false;
+          blockMeter.hidden = false;
+          blockMeter.classList.remove("success", "miss");
+          blockCursor.style.left = "0%";
+          phaseDescription.textContent = "ゲージが緑の範囲に来たらBキー！";
+          window.setTimeout(finishPossession, shotDuration);
+        }
+
+        function attemptBlock(now) {
+          if (!state.shotInFlight || state.shotShooter !== "cpu" || state.blockAttempted) return;
+          state.blockAttempted = true;
+          const elapsed = (now - state.shotStartedAt) / shotDuration;
+          state.cpuShotBlocked = Math.abs(elapsed - 0.72) <= 0.065;
+          if (state.cpuShotBlocked) {
+            state.cpuShotMade = false;
+            state.cpuShotPoints = 0;
+            state.blockStartedAt = now;
+            blockMeter.classList.add("success");
+            state.blockImpactPlayed = true;
+            showBlockImpact("BLOCK!", "ナイスディフェンス！");
+            phaseDescription.textContent = "ナイスブロック！シュートを止めた！";
+          } else {
+            blockMeter.classList.add("miss");
+            phaseDescription.textContent = "タイミングがずれた！";
+          }
+        }
+
+        function cpuStealFromPlayer() {
+          if (state.cpuPossession || state.shotInFlight || state.gameOver) return;
+          if (state.charging) {
+            state.charging = false;
+            actionButton.classList.remove("charging");
+            state.power = 0;
+            powerFill.style.width = "0%";
+            powerValue.textContent = "--";
+          }
+          state.possessionTeam = "cpu";
+          state.cpuTurn = false;
+          state.cpuPossession = false;
+          state.playerThreePointCleared = false;
+          state.shotShooter = "cpu";
+          playerOnePanel.classList.remove("active");
+          cpuPanel.classList.add("active");
+          actionButton.disabled = true;
+          actionButton.textContent = "ターン交代中...";
+          actionHint.textContent = "";
+          resultTitle.textContent = "CPU STEAL!";
+          resultDescription.textContent = "CPUがボールを奪いました。次はCPUのターンです。";
+          phaseTitle.textContent = "スティールされた！";
+          phaseDescription.textContent = "ボールはCPUに移りました。自動で切り替わります。";
+          result.hidden = false;
+          schedulePossessionSwitch();
+        }
+
+        function attemptSteal() {
+          if (!state.cpuPossession) return;
+          const distance = Math.hypot(state.x - state.cpuX, state.y - state.cpuY);
+          if (distance > 58) {
+            phaseDescription.textContent = "もっとCPUに近づこう！";
+            return;
+          }
+          state.cpuPossession = false;
+          state.cpuTurn = false;
+          state.possessionTeam = "player";
+          state.playerThreePointCleared = false;
+          state.shotShooter = "player";
+          playerOnePanel.classList.add("active");
+          cpuPanel.classList.remove("active");
+          actionButton.disabled = false;
+          actionButton.textContent = "次のポゼッションへ";
+          actionHint.textContent = "Enter";
+          resultTitle.textContent = "STEAL!";
+          resultDescription.textContent = `CPUからボールを奪った！ 一度でも3ポイントラインの外まで運んでから攻撃しよう。 （${state.score} - ${state.cpuScore}）`;
+          phaseTitle.textContent = "スティール成功！";
+          phaseDescription.textContent = "あなたのボール。一度でも3Pラインの外へ運ぼう！";
+          actionButton.disabled = true;
+          actionButton.textContent = "ターン交代中...";
+          actionHint.textContent = "";
+          result.hidden = false;
+          schedulePossessionSwitch();
+        }
+
+        function finishPossession() {
+          state.shotInFlight = false;
+          state.cpuTurn = false;
+          state.cpuPossession = false;
+          blockMeter.hidden = true;
+          blockImpact.hidden = true;
+          state.ballRest = state.cpuShotBlocked || state.playerShotBlocked
+            ? { x: hoop.x + 70, y: hoop.y - 80 }
+            : shotBallRest(state.cpuShotMade);
+          const cpuScored = state.cpuShotMade && !state.cpuShotBlocked;
+          if (cpuScored) {
+            state.cpuScore += state.cpuShotPoints;
+            cpuScoreLabel.textContent = state.cpuScore;
+          }
+          if (state.cpuScore >= 15) {
+            finishSet("cpu");
+            return;
+          }
+          state.possessionTeam = "player";
+          state.shotShooter = state.possessionTeam;
+          playerOnePanel.classList.toggle("active", state.possessionTeam === "player");
+          cpuPanel.classList.toggle("active", state.possessionTeam === "cpu");
+          actionButton.disabled = true;
+          actionButton.textContent = "ターン交代中...";
+          actionHint.textContent = "";
+          resultTitle.textContent = cpuScored ? `CPU +${state.cpuShotPoints}`
+            : state.cpuShotBlocked ? "BLOCKED!" : "ターン交代";
+          resultDescription.textContent = cpuScored
+            ? `CPUが${state.cpuShotPoints}点を獲得。ボールはあなたに移ります。 （${state.score} - ${state.cpuScore}）`
+            : state.cpuShotBlocked
+              ? `ブロック成功！次はあなたのボール。 （${state.score} - ${state.cpuScore}）`
+              : `CPUがシュート失敗。ボールはあなたに移ります。 （${state.score} - ${state.cpuScore}）`;
+          phaseTitle.textContent = "攻撃終了";
+          phaseDescription.textContent = "あなたのターンです。自動で切り替わります。";
+          result.hidden = false;
+          schedulePossessionSwitch();
+        }
+
+        function finishSet(winner) {
+          state.shotInFlight = false;
+          state.cpuTurn = false;
+          state.cpuPossession = false;
+          state.setComplete = true;
+          state.playerSets += winner === "player" ? 1 : 0;
+          state.cpuSets += winner === "cpu" ? 1 : 0;
+          playerSetsLabel.textContent = state.playerSets;
+          cpuSetsLabel.textContent = state.cpuSets;
+          playerOnePanel.classList.toggle("active", winner === "player");
+          cpuPanel.classList.toggle("active", winner === "cpu");
+          actionButton.disabled = false;
+
+          const matchOver = state.playerSets === 2 || state.cpuSets === 2 || state.setNumber === 3;
+          state.gameOver = matchOver;
+          if (matchOver) {
+            resultTitle.textContent = state.playerSets > state.cpuSets ? "YOU WIN THE MATCH!" : "CPU WINS THE MATCH!";
+            resultDescription.textContent = `セット ${state.playerSets} - ${state.cpuSets}　／　第${state.setNumber}セット ${state.score} - ${state.cpuScore}`;
+            actionButton.textContent = "もう一度プレイ";
+          } else {
+            resultTitle.textContent = winner === "player" ? "YOU WIN THE SET!" : "CPU WINS THE SET!";
+            resultDescription.textContent = `第${state.setNumber}セット ${state.score} - ${state.cpuScore}　／　セット ${state.playerSets} - ${state.cpuSets}`;
+            actionButton.textContent = "次のセットへ";
+          }
+          phaseTitle.textContent = "セット終了";
+          actionHint.textContent = "Enter";
+          result.hidden = false;
+        }
+
+        function nextShot() {
+          if (state.possessionSwitchTimer !== null) {
+            clearTimeout(state.possessionSwitchTimer);
+            state.possessionSwitchTimer = null;
+          }
+          result.hidden = true;
+          state.playerThreePointCleared = false;
+          state.cpuPossession = false;
+          state.power = 0;
+          state.aim = 0;
+          state.shotAim = 0;
+          state.shotArcHeight = 0;
+          state.ballRest = null;
+          state.shotShooter = state.possessionTeam;
+          state.cpuTurn = false;
+          state.shotInFlight = false;
+          state.playerShotMade = false;
+          state.cpuShotMade = false;
+          state.blockAttempted = false;
+          state.cpuShotBlocked = false;
+          state.playerShotBlocked = false;
+          state.blockImpactPlayed = false;
+          blockMeter.hidden = true;
+          blockImpact.hidden = true;
+          state.playerShotPoints = 0;
+          state.cpuShotPoints = 0;
+          powerFill.style.width = "0%";
+          powerValue.textContent = "--";
+          if (state.possessionTeam === "player") {
+            state.x = 480;
+            state.y = 430;
+            state.cpuX = 680;
+            state.cpuY = 390;
+          } else {
+            state.x = 680;
+            state.y = 390;
+            state.cpuX = 480;
+            state.cpuY = 430;
+          }
+          state.cpuStealAt = 0;
+          if (state.possessionTeam === "cpu") startCpuPossession();
+          else setPhase();
+        }
+
+        function nextSet() {
+          state.setNumber += 1;
+          state.score = 0;
+          state.cpuScore = 0;
+          state.setComplete = false;
+          state.x = 480;
+          state.y = 430;
+          state.cpuX = 680;
+          state.cpuY = 390;
+          state.possessionTeam = "player";
+          state.keys = { up: false, down: false, left: false, right: false, dash: false };
+          scoreLabel.textContent = "0";
+          cpuScoreLabel.textContent = "0";
+          attemptsLabel.textContent = `SET ${state.setNumber} / 3`;
+          nextShot();
+        }
+
+        function restart() {
+          if (state.possessionSwitchTimer !== null) {
+            clearTimeout(state.possessionSwitchTimer);
+            state.possessionSwitchTimer = null;
+          }
+          state.playerThreePointCleared = false;
+          state.score = 0;
+          state.cpuScore = 0;
+          state.playerSets = 0;
+          state.cpuSets = 0;
+          state.setNumber = 1;
+          state.setComplete = false;
+          state.x = 480;
+          state.y = 430;
+          state.cpuX = 680;
+          state.cpuY = 390;
+          state.keys = { up: false, down: false, left: false, right: false, dash: false };
+          state.lastFrameAt = null;
+          state.dribblePhase = 0;
+          state.isMoving = false;
+          state.power = 0;
+          state.aim = 0;
+          state.shotAim = 0;
+          state.shotArcHeight = 0;
+          state.shotTargetX = hoop.x;
+          state.shotTargetY = 0;
+          state.ballRest = null;
+          state.playerShotMade = false;
+          state.cpuShotMade = false;
+          state.blockAttempted = false;
+          state.cpuShotBlocked = false;
+          state.playerShotBlocked = false;
+          state.blockImpactPlayed = false;
+          blockMeter.hidden = true;
+          blockImpact.hidden = true;
+          state.playerShotPoints = 0;
+          state.cpuShotPoints = 0;
+          state.charging = false;
+          state.shotInFlight = false;
+          state.cpuTurn = false;
+          state.cpuPossession = false;
+          state.possessionTeam = "player";
+          state.shotShooter = "player";
+          state.gameOver = false;
+          state.cpuStealAt = 0;
+          scoreLabel.textContent = "0";
+          cpuScoreLabel.textContent = "0";
+          playerSetsLabel.textContent = "0";
+          cpuSetsLabel.textContent = "0";
+          attemptsLabel.textContent = "SET 1 / 3";
+          powerFill.style.width = "0%";
+          powerValue.textContent = "--";
+          aimValue.textContent = "0°";
+          result.hidden = true;
+          setPhase();
+        }
+
+        function roundedRect(x, y, width, height, radius) {
+          ctx.beginPath();
+          ctx.roundRect(x, y, width, height, radius);
+        }
+
+        function drawCourt(now) {
+          const w = canvas.width;
+          const h = canvas.height;
+          const px = state.shotShooter === "cpu" ? state.cpuX : state.x;
+          const py = state.shotShooter === "cpu" ? state.cpuY : state.y;
+          ctx.clearRect(0, 0, w, h);
+
+          const sky = ctx.createLinearGradient(0, 0, 0, h);
+          sky.addColorStop(0, "#243953");
+          sky.addColorStop(.60, "#35495d");
+          sky.addColorStop(.61, "#c98c54");
+          sky.addColorStop(1, "#9d603c");
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.fillStyle = "#18283a";
+          ctx.fillRect(0, 0, w, 277);
+          for (let row = 0; row < 3; row += 1) {
+            ctx.fillStyle = row % 2 ? "#25384c" : "#1d3044";
+            ctx.fillRect(0, 132 + row * 39, w, 28);
+            for (let x = 17 + (row % 2) * 18; x < w; x += 38) {
+              ctx.fillStyle = ["#718294", "#bb805d", "#8c9daa", "#d4a36a"][(x + row) % 4];
+              ctx.beginPath();
+              ctx.arc(x, 145 + row * 39, 4 + (row % 2), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.fillStyle = "#d7f36a";
+          ctx.fillRect(0, 256, w, 3);
+
+          const floor = ctx.createLinearGradient(0, 280, 0, h);
+          floor.addColorStop(0, "#d7985d");
+          floor.addColorStop(1, "#ad6942");
+          ctx.fillStyle = floor;
+          ctx.fillRect(0, 279, w, h - 279);
+          ctx.strokeStyle = "#f4d0a063";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, 326);
+          ctx.lineTo(w, 326);
+          ctx.moveTo(0, 505);
+          ctx.quadraticCurveTo(480, 365, 960, 505);
+          ctx.stroke();
+          ctx.strokeStyle = "#f5d6b3";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(hoop.x, 452, 188, 95, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#f5d6b399";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(hoop.x - 117, 311);
+          ctx.lineTo(hoop.x + 117, 311);
+          ctx.stroke();
+
+          ctx.fillStyle = "#dce7ed";
+          roundedRect(hoop.x - 33, 75, 66, 75, 5);
+          ctx.fill();
+          ctx.strokeStyle = "#466077";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.strokeStyle = "#ee7748";
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.ellipse(hoop.x, hoop.y, 26, 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "#98aab6";
+          roundedRect(hoop.x - 11, 150, 22, 43, 4);
+          ctx.fill();
+
+          const playerBob = state.isMoving && state.shotShooter === "player" ? Math.sin(state.dribblePhase * 2) * 2 : 0;
+          drawPlayer(state.x, "#5b9bca", state.y + playerBob, 1);
+          drawPlayer(state.cpuX, "#f08c62", state.cpuY, .9);
+          ctx.fillStyle = "#f7f5ef";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("YOU", state.x, state.y - 96);
+          ctx.fillStyle = "#f8b65b";
+          ctx.fillText("CPU", state.cpuX, state.cpuY - 87);
+
+          if (state.charging || state.shotInFlight || state.aim !== 0) {
+            const aim = state.shotInFlight ? state.shotAim : state.aim;
+            const targetX = hoop.x + Math.sin((aim * Math.PI) / 180) * 140;
+            ctx.save();
+            ctx.setLineDash([8, 8]);
+            ctx.strokeStyle = "#d7f36a";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(px, py - 62);
+            ctx.quadraticCurveTo((px + targetX) / 2, 120, targetX, hoop.y + 4);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (state.shotInFlight) {
+            const elapsed = Math.min(1, (now - state.shotStartedAt) / shotDuration);
+            const shotMade = state.shotShooter === "cpu" ? state.cpuShotMade : state.playerShotMade;
+            const shotBlocked = state.shotShooter === "cpu" ? state.cpuShotBlocked : state.playerShotBlocked;
+            if (state.shotShooter === "cpu") blockCursor.style.left = `${elapsed * 100}%`;
+            if (state.shotShooter === "player" && state.playerShotBlocked
+              && now >= state.blockStartedAt && !state.blockImpactPlayed) {
+              state.blockImpactPlayed = true;
+              showBlockImpact("CPU BLOCK!", "シュートを止められた！");
+            }
+            if (shotMade && !shotBlocked && elapsed >= .72 && !state.scoreSoundPlayed) {
+              state.scoreSoundPlayed = true;
+              playScoreSound();
+              playScoreCallout();
+            }
+            const startY = py - 62;
+            let ballX;
+            let ballY;
+            if (shotBlocked && now >= state.blockStartedAt) {
+              const blockProgress = Math.min(1, (now - state.blockStartedAt) / 300);
+              ballX = state.shotTargetX + blockProgress * 70;
+              ballY = hoop.y - 2 - blockProgress * 80;
+            } else if (shotMade && elapsed >= .72) {
+              const netProgress = (elapsed - .72) / .28;
+              ballX = state.shotTargetX + (hoop.x - state.shotTargetX) * netProgress;
+              ballY = hoop.y - 2 + netProgress * 55;
+            } else {
+              const progress = shotMade ? elapsed / .72 : elapsed;
+              const inverse = 1 - progress;
+              const controlX = (px + state.shotTargetX) / 2;
+              const controlY = Math.min(startY, state.shotTargetY) - state.shotArcHeight;
+              ballX = inverse * inverse * px + 2 * inverse * progress * controlX + progress * progress * state.shotTargetX;
+              ballY = inverse * inverse * startY + 2 * inverse * progress * controlY + progress * progress * state.shotTargetY;
+            }
+            drawBall(ballX, ballY, 12);
+            drawNetFront(shotMade && elapsed >= .72 ? Math.sin(((elapsed - .72) / .28) * Math.PI) * 8 : 0);
+          } else {
+            if (state.ballRest) {
+              drawBall(state.ballRest.x, state.ballRest.y, 11);
+            } else {
+              const ballX = state.shotShooter === "cpu" ? state.cpuX : state.x;
+              const ballY = state.shotShooter === "cpu" ? state.cpuY : state.y;
+              const dribbleBounce = state.cpuPossession || state.isMoving
+                ? Math.abs(Math.sin(state.dribblePhase)) * 47
+                : 0;
+              drawBall(ballX + 23, ballY - 62 + dribbleBounce, 11);
+            }
+            drawNetFront();
+          }
+        }
+
+        function drawNetFront(stretch = 0) {
+          ctx.save();
+          ctx.strokeStyle = "#f3eee1";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(hoop.x - 22, hoop.y + 3);
+          ctx.lineTo(hoop.x - 15, hoop.y + 43 + stretch);
+          ctx.lineTo(hoop.x + 15, hoop.y + 43 + stretch);
+          ctx.lineTo(hoop.x + 22, hoop.y + 3);
+          ctx.moveTo(hoop.x - 20, hoop.y + 16);
+          ctx.lineTo(hoop.x + 20, hoop.y + 16);
+          ctx.moveTo(hoop.x - 18, hoop.y + 29 + stretch * .65);
+          ctx.lineTo(hoop.x + 18, hoop.y + 29 + stretch * .65);
+          ctx.stroke();
+          ctx.strokeStyle = "#ee7748";
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.ellipse(hoop.x, hoop.y, 26, 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function drawPlayer(x, jerseyColor, baseY, scale) {
+          ctx.save();
+          ctx.translate(x, baseY);
+          ctx.scale(scale, scale);
+          ctx.fillStyle = "#182638";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 26, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#f1c596";
+          ctx.lineWidth = 10;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(-8, -34);
+          ctx.lineTo(-13, -7);
+          ctx.moveTo(8, -34);
+          ctx.lineTo(13, -7);
+          ctx.stroke();
+          ctx.fillStyle = "#e7eceb";
+          roundedRect(-18, -18, 15, 7, 3);
+          ctx.fill();
+          roundedRect(4, -18, 15, 7, 3);
+          ctx.fill();
+          ctx.fillStyle = jerseyColor;
+          roundedRect(-18, -70, 36, 39, 9);
+          ctx.fill();
+          ctx.fillStyle = "#ecf2f1";
+          ctx.fillRect(-18, -41, 36, 6);
+          ctx.fillStyle = "#edbd91";
+          ctx.beginPath();
+          ctx.arc(0, -82, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#332b2a";
+          ctx.beginPath();
+          ctx.arc(0, -86, 13, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#e9c090";
+          ctx.beginPath();
+          ctx.arc(20, -62, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        function drawBall(x, y, radius) {
+          ctx.fillStyle = "#f38b35";
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#4d3025";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(x, y, radius, -.8, .8);
+          ctx.moveTo(x - radius, y);
+          ctx.quadraticCurveTo(x, y - 3, x + radius, y);
+          ctx.stroke();
+        }
+
+        function frame(now) {
+          updateMovement(now);
+          stealButton.disabled = !state.cpuPossession
+            || Math.hypot(state.x - state.cpuX, state.y - state.cpuY) > 58;
+          if (state.possessionTeam === "player" && !state.cpuTurn && !state.shotInFlight
+            && result.hidden && !state.charging) {
+            const hasClearedLine = state.playerThreePointCleared;
+            actionButton.disabled = !hasClearedLine;
+            actionButton.textContent = hasClearedLine ? "長押しでシュート" : "一度3Pラインまで運ぼう";
+            phaseDescription.textContent = hasClearedLine
+              ? "ラインクリア！そのままでも、より近い位置からでもシュートできる。"
+              : "シュート前に一度3ポイントラインの外までボールを運ぼう。";
+          }
+          if (state.charging) {
+            const elapsed = (now - state.chargeStartedAt) / 1000;
+            state.power = 100 * (1 - Math.abs((elapsed % 2) - 1));
+            powerFill.style.width = `${state.power}%`;
+            powerValue.textContent = `${Math.round(state.power)}%`;
+          }
+          powerTarget.style.left = `${targetPower()}%`;
+          drawCourt(now);
+          requestAnimationFrame(frame);
+        }
+
+        function updateMovement(now) {
+          const delta = state.lastFrameAt === null ? 0 : Math.min((now - state.lastFrameAt) / 1000, .05);
+          state.lastFrameAt = now;
+          if (!delta) return;
+          if (state.shotInFlight || (state.cpuTurn && !state.cpuPossession) || !result.hidden || state.gameOver) {
+            state.isMoving = false;
+            return;
+          }
+
+          if (!state.charging) {
+            let dx = Number(state.keys.right) - Number(state.keys.left);
+            let dy = Number(state.keys.down) - Number(state.keys.up);
+            const magnitude = Math.hypot(dx, dy);
+            state.isMoving = magnitude > 0;
+            if (magnitude > 0) {
+              dx /= magnitude;
+              dy /= magnitude;
+              const speed = state.keys.dash ? 430 : 250;
+              state.x = Math.max(140, Math.min(820, state.x + dx * speed * delta));
+              state.y = Math.max(330, Math.min(470, state.y + dy * speed * delta));
+              state.dribblePhase += delta * 11;
+              if (distanceToHoop(state.x, state.y) > threePointRadius) {
+                state.playerThreePointCleared = true;
+              }
+            }
+          } else {
+            state.isMoving = false;
+          }
+
+          if (state.cpuPossession) {
+            let awayX = state.cpuX - hoop.x;
+            let awayY = state.cpuY - hoop.y;
+            const distanceFromHoop = Math.hypot(awayX, awayY) || 1;
+            awayX /= distanceFromHoop;
+            awayY /= distanceFromHoop;
+            const targetX = Math.max(140, Math.min(820, hoop.x + awayX * (threePointRadius + 8)));
+            const targetY = Math.max(330, Math.min(470, hoop.y + awayY * (threePointRadius + 8)));
+            const towardLineX = targetX - state.cpuX;
+            const towardLineY = targetY - state.cpuY;
+            const distanceToTarget = Math.hypot(towardLineX, towardLineY);
+            if (distanceToTarget > 1) {
+              const step = Math.min(distanceToTarget, 150 * delta);
+              state.cpuX += (towardLineX / distanceToTarget) * step;
+              state.cpuY += (towardLineY / distanceToTarget) * step;
+            }
+            if (distanceToTarget <= 1) {
+              state.cpuX = Math.max(140, Math.min(820,
+                state.cpuX + Math.cos(now / 650) * 38 * delta));
+            }
+            state.dribblePhase += delta * 11;
+            if (now - state.cpuPossessionStartedAt >= cpuDribbleDuration
+              && distanceToHoop(state.cpuX, state.cpuY) > threePointRadius) takeCpuShot();
+            return;
+          }
+
+          const defenderDx = state.x - state.cpuX;
+          const defenderDy = state.y - state.cpuY;
+          const defenderDistance = Math.hypot(defenderDx, defenderDy);
+          if (defenderDistance > 68) {
+            state.cpuX += (defenderDx / defenderDistance) * 185 * delta;
+            state.cpuY += (defenderDy / defenderDistance) * 185 * delta;
+            state.cpuX = Math.max(140, Math.min(820, state.cpuX));
+            state.cpuY = Math.max(330, Math.min(470, state.cpuY));
+          } else if (defenderDistance <= 68
+            && now - state.cpuStealAt >= 550
+            && state.possessionTeam === "player") {
+            state.cpuStealAt = now;
+            if (Math.random() < 0.42) cpuStealFromPlayer();
+          }
+        }
+
+        const movementKeys = {
+          ArrowUp: "up",
+          ArrowDown: "down",
+          ArrowLeft: "left",
+          ArrowRight: "right",
+          w: "up",
+          s: "down",
+          a: "left",
+          d: "right",
+        };
+
+        document.addEventListener("keydown", (event) => {
+          if (!rulesOverlay.hidden) return;
+          if (audioButton.contains(event.target)) return;
+          if (musicPreference === null) setMusicEnabled(true);
+          if (event.key.toLowerCase() === "b") {
+            event.preventDefault();
+            if (!event.repeat) attemptBlock(performance.now());
+            return;
+          }
+          if (event.key.toLowerCase() === "f") {
+            event.preventDefault();
+            if (!event.repeat) attemptSteal();
+            return;
+          }
+          if (event.key === "Shift") {
+            state.keys.dash = true;
+            return;
+          }
+          const direction = movementKeys[event.key] || movementKeys[event.key.toLowerCase()];
+          if (direction) {
+            event.preventDefault();
+            state.keys[direction] = true;
+          }
+          if (event.key.toLowerCase() === "q" || event.key.toLowerCase() === "e") {
+            event.preventDefault();
+            if (!event.repeat) adjustAim(event.key.toLowerCase() === "q" ? -1 : 1);
+          }
+          if (event.code === "Space" || event.key === "Enter") {
+            event.preventDefault();
+            if (event.repeat) return;
+            if (!result.hidden && event.key === "Enter") confirm();
+            else beginCharge();
+          }
+        });
+
+        document.addEventListener("keyup", (event) => {
+          const direction = movementKeys[event.key] || movementKeys[event.key.toLowerCase()];
+          if (direction) state.keys[direction] = false;
+          if (event.code === "Space" || event.key === "Enter") releaseShot();
+          if (event.key === "Shift") state.keys.dash = false;
+        });
+
+        window.addEventListener("blur", () => {
+          releaseShot();
+          state.keys = { up: false, down: false, left: false, right: false };
+          state.keys.dash = false;
+        });
+
+        function bindMovementButton(button, direction) {
+          button.addEventListener("pointerdown", (event) => {
+            event.preventDefault();
+            button.setPointerCapture(event.pointerId);
+            state.keys[direction] = true;
+          });
+          const stopMovement = () => { state.keys[direction] = false; };
+          button.addEventListener("pointerup", stopMovement);
+          button.addEventListener("pointercancel", stopMovement);
+        }
+
+        document.addEventListener("pointerdown", (event) => {
+          if (!rulesOverlay.hidden) return;
+          if (!audioButton.contains(event.target) && musicPreference === null) setMusicEnabled(true);
+        });
+
+        audioButton.addEventListener("click", () => setMusicEnabled(!musicEnabled));
+        bindMovementButton(upButton, "up");
+        bindMovementButton(leftButton, "left");
+        bindMovementButton(downButton, "down");
+        bindMovementButton(rightButton, "right");
+        dashButton.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          dashButton.setPointerCapture(event.pointerId);
+          state.keys.dash = true;
+        });
+        const stopDash = () => { state.keys.dash = false; };
+        dashButton.addEventListener("pointerup", stopDash);
+        dashButton.addEventListener("pointercancel", stopDash);
+        dashButton.addEventListener("lostpointercapture", stopDash);
+        aimLeftButton.addEventListener("click", () => adjustAim(-1));
+        aimRightButton.addEventListener("click", () => adjustAim(1));
+        stealButton.addEventListener("click", attemptSteal);
+
+        actionButton.addEventListener("click", () => {
+          if (!result.hidden) confirm();
+        });
+        actionButton.addEventListener("pointerdown", (event) => {
+          if (!result.hidden) return;
+          event.preventDefault();
+          actionButton.setPointerCapture(event.pointerId);
+          beginCharge();
+        });
+        actionButton.addEventListener("pointerup", releaseShot);
+        actionButton.addEventListener("pointercancel", releaseShot);
+
+        powerTarget.style.left = `${targetPower()}%`;
+        setPhase();
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
